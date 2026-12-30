@@ -18,10 +18,21 @@
           {% for city in cities %}<option>{{ city }}</option>{% endfor %}
         </select>
       </label>
-      <label>Departure Date<input name="date" type="date" required></label>
+      <label>Departure Date<input name="date" type="date" min="{{ today }}" required></label>
       <label>Return Date<input name="return_date" type="date"></label>
     </div>
     <button class="button primary" type="submit">Search Flights</button>
+    <div class="upcoming-flights">
+      <h2>Upcoming demo flights</h2>
+      <ul>
+        {% for flight in upcoming_flights %}
+        <li>
+          <strong>{{ flight.from }} to {{ flight.to }}</strong>
+          <span>{{ flight.date }} at {{ flight.depart }}</span>
+        </li>
+        {% endfor %}
+      </ul>
+    </div>
   </form>
 </section>
 {% endblock %}

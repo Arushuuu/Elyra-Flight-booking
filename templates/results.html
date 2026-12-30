@@ -14,7 +14,7 @@
       <a class="button primary" href="{{ url_for('select_class', flight_id=flight._id) }}">Select</a>
     </article>
     {% else %}
-    <p class="empty">No exact demo flights found. Try Delhi to Dubai, Delhi to Mumbai, Mumbai to Goa, or Chennai to Singapore.</p>
+    <p class="empty">No flights are available for this route on the selected date. Try another date or route.</p>
     {% endfor %}
   </div>
 </section>

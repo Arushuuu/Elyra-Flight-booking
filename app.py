@@ -1,5 +1,5 @@
 import os
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 import requests
 from bson import ObjectId
@@ -31,7 +31,7 @@ SAMPLE_FLIGHTS = [
         "to": "Mumbai",
         "depart": "08:15",
         "arrive": "10:25",
-        "date": "2026-07-18",
+        "days_ahead": 3,
         "economy": 5499,
         "business": 16499,
         "type": "Domestic",
@@ -42,7 +42,7 @@ SAMPLE_FLIGHTS = [
         "to": "Bengaluru",
         "depart": "13:40",
         "arrive": "16:25",
-        "date": "2026-07-18",
+        "days_ahead": 4,
         "economy": 6799,
         "business": 19499,
         "type": "Domestic",
@@ -53,7 +53,7 @@ SAMPLE_FLIGHTS = [
         "to": "Goa",
         "depart": "09:30",
         "arrive": "10:45",
-        "date": "2026-07-19",
+        "days_ahead": 5,
         "economy": 3999,
         "business": 10999,
         "type": "Domestic",
@@ -64,7 +64,7 @@ SAMPLE_FLIGHTS = [
         "to": "Delhi",
         "depart": "18:05",
         "arrive": "20:25",
-        "date": "2026-07-20",
+        "days_ahead": 6,
         "economy": 6299,
         "business": 17999,
         "type": "Domestic",
@@ -75,7 +75,7 @@ SAMPLE_FLIGHTS = [
         "to": "Singapore",
         "depart": "23:15",
         "arrive": "06:10",
-        "date": "2026-07-21",
+        "days_ahead": 7,
         "economy": 18499,
         "business": 52999,
         "type": "International",
@@ -86,7 +86,7 @@ SAMPLE_FLIGHTS = [
         "to": "Dubai",
         "depart": "04:25",
         "arrive": "07:05",
-        "date": "2026-07-22",
+        "days_ahead": 8,
         "economy": 21999,
         "business": 68999,
         "type": "International",
@@ -97,22 +97,61 @@ SAMPLE_FLIGHTS = [
         "to": "London",
         "depart": "02:10",
         "arrive": "11:55",
-        "date": "2026-07-23",
+        "days_ahead": 9,
         "economy": 48999,
         "business": 149999,
+        "type": "International",
+    },
+    {
+        "airline": "Elyra Air",
+        "from": "Bengaluru",
+        "to": "Hyderabad",
+        "depart": "10:30",
+        "arrive": "11:45",
+        "days_ahead": 10,
+        "economy": 4499,
+        "business": 12999,
+        "type": "Domestic",
+    },
+    {
+        "airline": "Elyra Air",
+        "from": "Mumbai",
+        "to": "Dubai",
+        "depart": "07:10",
+        "arrive": "09:05",
+        "days_ahead": 11,
+        "economy": 19999,
+        "business": 59999,
         "type": "International",
     },
 ]
 
 
 def seed_flights():
-    if flights_collection.count_documents({}) == 0:
-        flights_collection.insert_many(SAMPLE_FLIGHTS)
+    today_date = date.today()
+    today = today_date.isoformat()
+    flights_collection.delete_many({"date": {"$lt": today}})
+
+    for template in SAMPLE_FLIGHTS:
+        route = {
+            "airline": template["airline"],
+            "from": template["from"],
+            "to": template["to"],
+            "date": {"$gte": today},
+        }
+        if flights_collection.count_documents(route, limit=1):
+            continue
+
+        flight = {key: value for key, value in template.items() if key != "days_ahead"}
+        flight["date"] = (today_date + timedelta(days=template["days_ahead"])).isoformat()
+        flights_collection.insert_one(flight)
 
 
 def get_flight(flight_id):
     try:
-        return flights_collection.find_one({"_id": ObjectId(flight_id)})
+        return flights_collection.find_one(
+            {"_id": ObjectId(flight_id), "date": {"$gte": date.today().isoformat()}}
+        )
     except Exception:
         return None
 
@@ -123,7 +162,7 @@ def serialize_flight(flight):
 
 
 def build_flight_context():
-    flights = list(flights_collection.find().sort("date", 1))
+    flights = list(flights_collection.find({"date": {"$gte": date.today().isoformat()}}).sort("date", 1))
     return "\n".join(
         f"{flight['from']} to {flight['to']} on {flight['date']} at {flight['depart']}: "
         f"Economy Rs {flight['economy']}, Business Rs {flight['business']}, {flight['type']}"
@@ -133,7 +172,7 @@ def build_flight_context():
 
 def fallback_chat(message):
     text = message.lower()
-    flights = list(flights_collection.find())
+    flights = list(flights_collection.find({"date": {"$gte": date.today().isoformat()}}))
 
     for flight in flights:
         if flight["from"].lower() in text and flight["to"].lower() in text:
@@ -159,7 +198,11 @@ def fallback_chat(message):
 
 @app.route("/")
 def home():
-    featured_flights = list(flights_collection.find().sort("economy", 1).limit(3))
+    featured_flights = list(
+        flights_collection.find({"date": {"$gte": date.today().isoformat()}})
+        .sort("economy", 1)
+        .limit(3)
+    )
     return render_template("home.html", featured_flights=featured_flights)
 
 
@@ -213,9 +256,10 @@ def logout():
 
 @app.route("/book")
 def book():
-    flights = list(flights_collection.find())
+    today = date.today().isoformat()
+    flights = list(flights_collection.find({"date": {"$gte": today}}).sort("date", 1))
     cities = sorted({flight["from"] for flight in flights} | {flight["to"] for flight in flights})
-    return render_template("book.html", cities=cities)
+    return render_template("book.html", cities=cities, today=today, upcoming_flights=flights)
 
 
 @app.route("/results")
@@ -226,22 +270,14 @@ def results():
     return_date = request.args.get("return_date", "")
     trip_type = request.args.get("trip_type", "one-way")
 
-    matches = list(
-        flights_collection.find(
-            {
-                "from": origin,
-                "to": destination,
-                "date": travel_date,
-            }
-        ).sort("economy", 1)
-    )
-
-    if not matches:
+    matches = []
+    if travel_date >= date.today().isoformat():
         matches = list(
             flights_collection.find(
                 {
                     "from": origin,
                     "to": destination,
+                    "date": travel_date,
                 }
             ).sort("economy", 1)
         )

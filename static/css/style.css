@@ -126,6 +126,12 @@ input, select {
 .trip-toggle label, .choice { display: flex; align-items: center; gap: 10px; }
 .trip-toggle input, .choice input { width: auto; }
 
+.upcoming-flights { border-top: 1px solid var(--pink-soft); margin-top: 28px; padding-top: 18px; }
+.upcoming-flights h2 { font-size: 18px; margin: 0 0 12px; }
+.upcoming-flights ul { list-style: none; margin: 0; padding: 0; }
+.upcoming-flights li { display: flex; justify-content: space-between; gap: 8px 16px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--pink-soft); }
+.upcoming-flights span { color: var(--muted); }
+
 .results { display: block; }
 .flight-list { display: grid; gap: 16px; width: 100%; }
 .flight-card {
