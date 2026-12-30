@@ -1,6 +1,29 @@
 const form = document.getElementById("chatForm");
 const input = document.getElementById("chatInput");
 const messages = document.getElementById("chatMessages");
+const panel = document.getElementById("chatPanel");
+const launcher = document.getElementById("chatLauncher");
+const closeButton = document.getElementById("chatClose");
+
+if (panel && launcher && closeButton) {
+  closeButton.addEventListener("click", () => {
+    panel.hidden = true;
+    launcher.hidden = false;
+    launcher.setAttribute("aria-expanded", "false");
+    launcher.focus();
+  });
+
+  launcher.addEventListener("click", () => {
+    panel.hidden = false;
+    launcher.hidden = true;
+    launcher.setAttribute("aria-expanded", "true");
+    input.focus();
+  });
+
+  panel.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") closeButton.click();
+  });
+}
 
 function addMessage(text, className) {
   const bubble = document.createElement("p");

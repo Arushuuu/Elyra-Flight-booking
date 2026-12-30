@@ -37,10 +37,19 @@
   </div>
 </section>
 
-<aside class="chatbot">
+<button id="chatLauncher" class="chat-launcher" type="button" aria-label="Open Elyra Assistant" aria-controls="chatPanel" aria-expanded="true" title="Open Elyra Assistant" hidden>
+  <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+    <path d="M12 3a9 9 0 0 0-7.6 13.8L3 21l4.2-1.4A9 9 0 1 0 12 3Z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/>
+    <path d="M8 11h8M8 14h5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/>
+  </svg>
+</button>
+<aside id="chatPanel" class="chatbot" aria-label="Elyra Assistant">
   <div class="chat-head">
-    <strong>Elyra Assistant</strong>
-    <span>Powered by Ollama Gemma</span>
+    <div>
+      <strong>Elyra Assistant</strong>
+      <span>Powered by Ollama Gemma</span>
+    </div>
+    <button id="chatClose" class="chat-close" type="button" aria-label="Close Elyra Assistant" title="Close assistant">&times;</button>
   </div>
   <div id="chatMessages" class="chat-messages">
     <p class="bot">Hi, I can help with Elyra flights, prices, and availability.</p>
