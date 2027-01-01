@@ -141,10 +141,11 @@ SAMPLE_FLIGHTS += [
 def seed_flights():
     today_date = date.today()
     today = today_date.isoformat()
-    flights_collection.delete_many({"date": {"$lt": today}})
+    flights_collection.delete_many({"is_demo": True, "date": {"$lt": today}})
 
     for template in SAMPLE_FLIGHTS:
         route = {
+            "is_demo": True,
             "airline": template["airline"],
             "from": template["from"],
             "to": template["to"],
@@ -154,6 +155,7 @@ def seed_flights():
             continue
 
         flight = {key: value for key, value in template.items() if key != "days_ahead"}
+        flight["is_demo"] = True
         flight["date"] = (today_date + timedelta(days=template["days_ahead"])).isoformat()
         flights_collection.insert_one(flight)
 
