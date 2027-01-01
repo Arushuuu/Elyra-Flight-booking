@@ -4,7 +4,7 @@ from datetime import date, datetime, timedelta
 import requests
 from bson import ObjectId
 from dotenv import load_dotenv
-from flask import Flask, jsonify, redirect, render_template, request, session, url_for
+from flask import Flask, abort, jsonify, redirect, render_template, request, session, url_for
 from pymongo import MongoClient
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -126,6 +126,17 @@ SAMPLE_FLIGHTS = [
     },
 ]
 
+# Reverse legs make each outbound demo route available as a round trip.
+SAMPLE_FLIGHTS += [
+    {
+        **{key: value for key, value in outbound.items() if key not in ("from", "to", "days_ahead")},
+        "from": outbound["to"],
+        "to": outbound["from"],
+        "days_ahead": outbound["days_ahead"] + 3,
+    }
+    for outbound in SAMPLE_FLIGHTS
+]
+
 
 def seed_flights():
     today_date = date.today()
@@ -154,6 +165,30 @@ def get_flight(flight_id):
         )
     except Exception:
         return None
+
+
+def parse_travel_date(value):
+    try:
+        return date.fromisoformat(value) if len(value) == 10 else None
+    except (TypeError, ValueError):
+        return None
+
+
+def valid_return_flight(outbound, inbound):
+    if not inbound or outbound["from"] != inbound["to"] or outbound["to"] != inbound["from"]:
+        return False
+    outbound_date = parse_travel_date(outbound["date"])
+    inbound_date = parse_travel_date(inbound["date"])
+    if not outbound_date or not inbound_date or inbound_date < outbound_date:
+        return False
+    arrival_date = outbound_date + timedelta(days=outbound["arrive"] < outbound["depart"])
+    arrival = datetime.combine(arrival_date, datetime.strptime(outbound["arrive"], "%H:%M").time())
+    departure = datetime.combine(inbound_date, datetime.strptime(inbound["depart"], "%H:%M").time())
+    return departure > arrival
+
+
+def flight_snapshot(flight):
+    return {key: flight[key] for key in ("airline", "from", "to", "depart", "arrive", "date", "type")}
 
 
 def serialize_flight(flight):
@@ -270,8 +305,20 @@ def results():
     return_date = request.args.get("return_date", "")
     trip_type = request.args.get("trip_type", "one-way")
 
+    departure_day = parse_travel_date(travel_date)
+    return_day = parse_travel_date(return_date) if trip_type == "round-trip" else None
+    error = None
+    if trip_type not in ("one-way", "round-trip") or origin == destination:
+        error = "Choose a valid route and trip type."
+    elif not departure_day or departure_day < date.today():
+        error = "Choose a departure date from today onward."
+    elif trip_type == "round-trip" and (not return_day or return_day < departure_day):
+        error = "Choose a return date on or after your departure date."
+
     matches = []
-    if travel_date >= date.today().isoformat():
+    return_flights = []
+    pairs = []
+    if not error:
         matches = list(
             flights_collection.find(
                 {
@@ -281,10 +328,23 @@ def results():
                 }
             ).sort("economy", 1)
         )
+        if trip_type == "round-trip":
+            return_flights = list(
+                flights_collection.find(
+                    {"from": destination, "to": origin, "date": return_date}
+                ).sort("economy", 1)
+            )
+            pairs = [
+                (outbound, inbound)
+                for outbound in matches for inbound in return_flights
+                if valid_return_flight(outbound, inbound)
+            ]
 
     return render_template(
         "results.html",
         flights=matches,
+        pairs=pairs,
+        error=error,
         origin=origin,
         destination=destination,
         travel_date=travel_date,
@@ -293,17 +353,35 @@ def results():
     )
 
 
+@app.post("/choose-trip")
+def choose_trip():
+    outbound = get_flight(request.form.get("outbound_id", ""))
+    inbound = get_flight(request.form.get("return_id", ""))
+    if not outbound or not valid_return_flight(outbound, inbound):
+        abort(400)
+    return redirect(url_for("select_class", flight_id=str(outbound["_id"]), return_flight_id=str(inbound["_id"])))
+
+
 @app.route("/select/<flight_id>", methods=["GET", "POST"])
 def select_class(flight_id):
     flight = get_flight(flight_id)
     if not flight:
         return redirect(url_for("book"))
 
+    return_flight_id = request.args.get("return_flight_id")
+    return_flight = get_flight(return_flight_id) if return_flight_id else None
+    if return_flight_id and not valid_return_flight(flight, return_flight):
+        abort(400)
+
     if request.method == "POST":
         travel_class = request.form.get("travel_class", "economy")
-        return redirect(url_for("passenger", flight_id=flight_id, travel_class=travel_class))
+        return_class = request.form.get("return_class", "economy") if return_flight else None
+        if travel_class not in ("economy", "business") or (return_flight and return_class not in ("economy", "business")):
+            abort(400)
+        return redirect(url_for("passenger", flight_id=flight_id, travel_class=travel_class,
+                                return_flight_id=return_flight_id, return_class=return_class))
 
-    return render_template("select_class.html", flight=flight)
+    return render_template("select_class.html", flight=flight, return_flight=return_flight)
 
 
 @app.route("/passenger/<flight_id>", methods=["GET", "POST"])
@@ -313,8 +391,18 @@ def passenger(flight_id):
 
     if not flight:
         return redirect(url_for("book"))
+    if travel_class not in ("economy", "business"):
+        abort(400)
 
-    price = flight["business"] if travel_class == "business" else flight["economy"]
+    return_flight_id = request.args.get("return_flight_id")
+    return_flight = get_flight(return_flight_id) if return_flight_id else None
+    return_class = request.args.get("return_class") if return_flight else None
+    if (return_flight_id and not valid_return_flight(flight, return_flight)) or (return_flight and return_class not in ("economy", "business")):
+        abort(400)
+
+    outbound_price = flight[travel_class]
+    return_price = return_flight[return_class] if return_flight else 0
+    price = outbound_price + return_price
 
     if request.method == "POST":
         booking = {
@@ -323,24 +411,27 @@ def passenger(flight_id):
             "email": request.form.get("email", "").strip().lower(),
             "phone": request.form.get("phone", "").strip(),
             "flight_id": flight["_id"],
-            "flight": {
-                "airline": flight["airline"],
-                "from": flight["from"],
-                "to": flight["to"],
-                "depart": flight["depart"],
-                "arrive": flight["arrive"],
-                "date": flight["date"],
-                "type": flight["type"],
-            },
+            "flight": flight_snapshot(flight),
+            "trip_type": "round-trip" if return_flight else "one-way",
             "travel_class": travel_class.title(),
             "price": price,
             "created_at": datetime.now(),
         }
+        if return_flight:
+            booking.update({
+                "return_flight_id": return_flight["_id"],
+                "return_flight": flight_snapshot(return_flight),
+                "return_class": return_class.title(),
+                "outbound_price": outbound_price,
+                "return_price": return_price,
+            })
 
         bookings_collection.insert_one(booking)
         return render_template("confirmation.html", booking=booking)
 
-    return render_template("passenger.html", flight=flight, travel_class=travel_class, price=price)
+    return render_template("passenger.html", flight=flight, travel_class=travel_class,
+                           return_flight=return_flight, return_class=return_class,
+                           outbound_price=outbound_price, return_price=return_price, price=price)
 
 
 @app.post("/chat")

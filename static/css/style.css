@@ -107,6 +107,7 @@ a { color: inherit; text-decoration: none; }
 .form-card.wide { max-width: 720px; }
 
 label { display: grid; gap: 8px; font-weight: 700; margin-bottom: 18px; }
+#returnDateField[hidden] { display: none; }
 input, select {
   width: 100%;
   padding: 13px 14px;
@@ -142,6 +143,10 @@ input, select {
   align-items: center;
 }
 .flight-card span { display: block; color: var(--muted); }
+.trip-card { background: rgba(255, 250, 244, .9); border: 1px solid rgba(48, 38, 39, .08); border-radius: 8px; padding: 24px; display: grid; gap: 12px; }
+.trip-card h2 { font-size: 18px; margin: 0; }
+.trip-card p { margin: 8px 0; }
+.trip-card span { color: var(--muted); }
 .empty, .error { background: var(--cream); padding: 16px; border-radius: 8px; }
 .error { color: #9d1f1f; }
 

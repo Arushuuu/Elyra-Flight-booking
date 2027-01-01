@@ -3,7 +3,11 @@
 <section class="auth">
   <form class="form-card wide" method="post">
     <h1>Passenger Details</h1>
-    <p>{{ flight.from }} to {{ flight.to }} · {{ travel_class.title() }} · Rs {{ "{:,}".format(price) }}</p>
+    <p><strong>{{ "Outbound" if return_flight else "Flight" }}:</strong> {{ flight.from }} to {{ flight.to }} · {{ flight.date }} · {{ travel_class.title() }} · Rs {{ "{:,}".format(outbound_price) }}</p>
+    {% if return_flight %}
+    <p><strong>Return:</strong> {{ return_flight.from }} to {{ return_flight.to }} · {{ return_flight.date }} · {{ return_class.title() }} · Rs {{ "{:,}".format(return_price) }}</p>
+    <p><strong>Combined listed fare: Rs {{ "{:,}".format(price) }}</strong></p>
+    {% endif %}
     <label>Full Name<input name="name" required></label>
     <label>Email<input name="email" type="email" required></label>
     <label>Phone<input name="phone" required></label>

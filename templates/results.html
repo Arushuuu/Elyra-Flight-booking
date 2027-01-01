@@ -1,21 +1,50 @@
 {% extends "base.html" %}
 {% block content %}
 <section class="results">
-  <h1>Available Flights</h1>
-  <p>{{ origin }} to {{ destination }} · {{ travel_date }} · {{ trip_type.replace('-', ' ').title() }}</p>
-  <div class="flight-list">
-    {% for flight in flights %}
-    <article class="flight-card">
-      <div><strong>{{ flight.airline }}</strong><span>{{ flight.type }}</span></div>
-      <div><strong>{{ flight.from }} → {{ flight.to }}</strong><span>{{ flight.date }}</span></div>
-      <div><strong>{{ flight.depart }}</strong><span>Depart</span></div>
-      <div><strong>{{ flight.arrive }}</strong><span>Arrive</span></div>
-      <div><strong>Rs {{ "{:,}".format(flight.economy) }}</strong><span>Economy from</span></div>
-      <a class="button primary" href="{{ url_for('select_class', flight_id=flight._id) }}">Select</a>
-    </article>
-    {% else %}
-    <p class="empty">No flights are available for this route on the selected date. Try another date or route.</p>
-    {% endfor %}
-  </div>
+  <h1>Available {{ "Round Trips" if trip_type == "round-trip" else "Flights" }}</h1>
+  <p>{{ origin }} to {{ destination }} on {{ travel_date }}{% if trip_type == "round-trip" %}, returning {{ return_date }}{% endif %}</p>
+  {% if error %}
+    <p class="error">{{ error }} <a href="{{ url_for('book') }}">Search again</a>.</p>
+  {% elif trip_type == "round-trip" %}
+    <div class="flight-list">
+      {% for outbound, inbound in pairs %}
+      <article class="trip-card">
+        <div>
+          <h2>Outbound</h2>
+          <p><strong>{{ outbound.from }} to {{ outbound.to }}</strong> · {{ outbound.date }} · {{ outbound.depart }} to {{ outbound.arrive }}</p>
+          <span>{{ outbound.airline }} · Economy from Rs {{ "{:,}".format(outbound.economy) }}</span>
+        </div>
+        <div>
+          <h2>Return</h2>
+          <p><strong>{{ inbound.from }} to {{ inbound.to }}</strong> · {{ inbound.date }} · {{ inbound.depart }} to {{ inbound.arrive }}</p>
+          <span>{{ inbound.airline }} · Economy from Rs {{ "{:,}".format(inbound.economy) }}</span>
+        </div>
+        <p><strong>Both legs from Rs {{ "{:,}".format(outbound.economy + inbound.economy) }}</strong></p>
+        <form action="{{ url_for('choose_trip') }}" method="post">
+          <input type="hidden" name="outbound_id" value="{{ outbound._id }}">
+          <input type="hidden" name="return_id" value="{{ inbound._id }}">
+          <button class="button primary" type="submit">Choose Round Trip</button>
+        </form>
+      </article>
+      {% else %}
+      <p class="empty">No complete round trip is available for these dates. Try another date or route.</p>
+      {% endfor %}
+    </div>
+  {% else %}
+    <div class="flight-list">
+      {% for flight in flights %}
+      <article class="flight-card">
+        <div><strong>{{ flight.airline }}</strong><span>{{ flight.type }}</span></div>
+        <div><strong>{{ flight.from }} to {{ flight.to }}</strong><span>{{ flight.date }}</span></div>
+        <div><strong>{{ flight.depart }}</strong><span>Depart</span></div>
+        <div><strong>{{ flight.arrive }}</strong><span>Arrive</span></div>
+        <div><strong>Rs {{ "{:,}".format(flight.economy) }}</strong><span>Economy from</span></div>
+        <a class="button primary" href="{{ url_for('select_class', flight_id=flight._id) }}">Select</a>
+      </article>
+      {% else %}
+      <p class="empty">No flights are available for this route on the selected date. Try another date or route.</p>
+      {% endfor %}
+    </div>
+  {% endif %}
 </section>
 {% endblock %}

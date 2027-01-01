@@ -18,8 +18,8 @@
           {% for city in cities %}<option>{{ city }}</option>{% endfor %}
         </select>
       </label>
-      <label>Departure Date<input name="date" type="date" min="{{ today }}" required></label>
-      <label>Return Date<input name="return_date" type="date"></label>
+      <label>Departure Date<input id="departureDate" name="date" type="date" min="{{ today }}" required></label>
+      <label id="returnDateField" hidden>Return Date<input id="returnDate" name="return_date" type="date" min="{{ today }}" disabled></label>
     </div>
     <button class="button primary" type="submit">Search Flights</button>
     <div class="upcoming-flights">
@@ -35,4 +35,5 @@
     </div>
   </form>
 </section>
+<script src="{{ url_for('static', filename='js/booking.js') }}" defer></script>
 {% endblock %}

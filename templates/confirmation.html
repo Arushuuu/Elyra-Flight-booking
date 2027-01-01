@@ -4,8 +4,11 @@
   <div class="form-card wide">
     <p class="eyebrow">Demo booking saved</p>
     <h1>Thank you, {{ booking.name }}</h1>
-    <p>Your Elyra {{ booking.travel_class }} flight selection from {{ booking.flight.from }} to {{ booking.flight.to }} has been recorded.</p>
-    <p><strong>Listed fare: Rs {{ "{:,}".format(booking.price) }}</strong></p>
+    <p><strong>{{ "Outbound" if booking.trip_type == "round-trip" else "Flight" }}:</strong> {{ booking.flight.from }} to {{ booking.flight.to }} · {{ booking.flight.date }} at {{ booking.flight.depart }} · {{ booking.travel_class }}</p>
+    {% if booking.trip_type == "round-trip" %}
+    <p><strong>Return:</strong> {{ booking.return_flight.from }} to {{ booking.return_flight.to }} · {{ booking.return_flight.date }} at {{ booking.return_flight.depart }} · {{ booking.return_class }}</p>
+    {% endif %}
+    <p><strong>{{ "Combined listed fare" if booking.trip_type == "round-trip" else "Listed fare" }}: Rs {{ "{:,}".format(booking.price) }}</strong></p>
     <p>No payment was collected.</p>
     <a class="button primary" href="{{ url_for('home') }}">Back Home</a>
   </div>
