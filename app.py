@@ -334,7 +334,6 @@ def passenger(flight_id):
             },
             "travel_class": travel_class.title(),
             "price": price,
-            "payment_status": "Paid",
             "created_at": datetime.now(),
         }
 
